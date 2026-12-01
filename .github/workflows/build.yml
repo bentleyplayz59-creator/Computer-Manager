@@ -11,6 +11,32 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Verify non-admin application configuration
+        shell: pwsh
+        run: |
+          $project = Get-Content "ComputerManager/ComputerManager.csproj" -Raw
+          $manifest = Get-Content "ComputerManager/app.manifest" -Raw
+
+          if ($project -notmatch '<ApplicationManifest>app\.manifest</ApplicationManifest>') {
+            throw "The project is not configured to embed app.manifest."
+          }
+
+          if ($manifest -notmatch '<requestedExecutionLevel\s+level="asInvoker"\s+uiAccess="false"\s*/>') {
+            throw "The manifest must request asInvoker with uiAccess=false."
+          }
+
+          $sourceFiles = Get-ChildItem "ComputerManager" -Recurse -File |
+            Where-Object { $_.Extension -in @(".cs", ".xaml", ".csproj") }
+
+          $forbidden = 'requireAdministrator|highestAvailable|Verb\s*=\s*["'']runas["'']|runas'
+          foreach ($file in $sourceFiles) {
+            $content = Get-Content $file.FullName -Raw
+            if ($content -match $forbidden) {
+              throw "Potential elevation request found in $($file.FullName)."
+            }
+          }
+
+          Write-Host "PASS: app.manifest requests asInvoker and application source has no detected elevation request."
       - name: Install .NET
         uses: actions/setup-dotnet@v4
         with:
@@ -19,6 +45,35 @@ jobs:
         run: dotnet restore ComputerManager/ComputerManager.csproj
       - name: Publish self-contained Windows application
         run: dotnet publish ComputerManager/ComputerManager.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o artifacts/ComputerManager-win-x64
+      - name: Verify embedded EXE manifest
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "artifacts/ComputerManager-win-x64/ComputerManager.exe").Path
+          $sdkBin = Join-Path "${env:ProgramFiles(x86)}" "Windows Kits/10/bin"
+          $mt = Get-ChildItem $sdkBin -Filter mt.exe -Recurse -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+
+          if (-not $mt) {
+            throw "Windows SDK mt.exe was not found; cannot verify the embedded EXE manifest."
+          }
+
+          $manifestOut = Join-Path $env:RUNNER_TEMP "ComputerManager.embedded.manifest"
+          & $mt.FullName "-inputresource:$exe;#1" "-out:$manifestOut"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $manifestOut)) {
+            throw "Could not extract the embedded EXE manifest."
+          }
+
+          $embedded = Get-Content $manifestOut -Raw
+          if ($embedded -notmatch 'requestedExecutionLevel[^>]*level="asInvoker"') {
+            throw "The built EXE does not contain the required asInvoker execution level."
+          }
+
+          if ($embedded -match 'level="(requireAdministrator|highestAvailable)"') {
+            throw "The built EXE requests elevated privileges."
+          }
+
+          Write-Host "PASS: the published EXE embeds an asInvoker manifest."
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
