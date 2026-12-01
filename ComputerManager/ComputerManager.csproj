@@ -1,1 +1,17 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AssemblyName>ComputerManager</AssemblyName><RootNamespace>ComputerManager</RootNamespace><Version>0.1.0</Version></PropertyGroup><ItemGroup><PackageReference Include="System.Diagnostics.PerformanceCounter" Version="8.0.0" /><Resource Include="Assets\BentleyPlayzLogo.png" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ComputerManager</AssemblyName>
+    <RootNamespace>ComputerManager</RootNamespace>
+    <Version>0.1.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="8.0.0" />
+    <Resource Include="Assets\BentleyPlayzLogo.png" />
+  </ItemGroup>
+</Project>
